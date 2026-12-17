@@ -54,14 +54,19 @@ class IapAccount(models.Model):
             self.provider_warning_email = False
 
     def write(self, values):
-        res = super(IapAccount, self).write(values)
+        if 'provider_balance' not in values:
+            return super().write(values)
+
+        # Warn only when the balance crosses the threshold, not on every update below it
+        old_balances = {account.id: account.provider_balance for account in self}
+        res = super().write(values)
 
         for account in self:
             if (account.provider_balance_enabled
                     and account.provider_warn_me
                     and account.provider_warning_email
                     and account.provider_warning_template_id
-                    and values.get('provider_balance', 0.0) < account.provider_warning_threshold):
+                    and account.provider_balance < account.provider_warning_threshold <= old_balances[account.id]):
                 account.provider_warning_template_id.send_mail(account.id, email_values={
                     'email_to': account.provider_warning_email,
                 })
